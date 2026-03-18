@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#1a1a2e">
+    <title>Fleet Manager</title>
+    <link rel="manifest" href="manifest.json">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg: #0f0f1a;
+            --card: #1a1a2e;
+            --card-hover: #22223a;
+            --accent: #4361ee;
+            --accent-light: #4cc9f0;
+            --green: #06d6a0;
+            --red: #ef476f;
+            --yellow: #ffd166;
+            --text: #edf2f4;
+            --text-dim: #8d99ae;
+            --border: #2b2d42;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            padding-bottom: 80px;
+        }
+        .header {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            padding: 20px 16px 16px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            border-bottom: 1px solid var(--border);
+        }
+        .header h1 { font-size: 24px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+        .header-stats { display: flex; gap: 16px; margin-top: 12px; overflow-x: auto; }
+        .header-stat {
+            background: rgba(67, 97, 238, 0.15);
+            border-radius: 12px;
+            padding: 10px 16px;
+            min-width: 120px;
+            flex-shrink: 0;
+        }
+        .header-stat .label { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; }
+        .header-stat .value { font-size: 20px; font-weight: 700; margin-top: 2px; }
+        .header-stat .value.green { color: var(--green); }
+        .header-stat .value.accent { color: var(--accent-light); }
+        .nav {
+            position: fixed; bottom: 0; left: 0; right: 0;
+            background: var(--card);
+            border-top: 1px solid var(--border);
+            display: flex; z-index: 100;
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        .nav-item {
+            flex: 1; text-align: center; padding: 10px 4px;
+            cursor: pointer; transition: all 0.2s;
+            text-decoration: none; color: var(--text-dim);
+        }
+        .nav-item.active { color: var(--accent-light); }
+        .nav-item .nav-icon { font-size: 20px; }
+        .nav-item .nav-label { font-size: 10px; margin-top: 2px; }
+        .page { display: none; padding: 16px; }
+        .page.active { display: block; }
+        .card {
+            background: var(--card); border-radius: 16px; padding: 16px;
+            margin-bottom: 12px; border: 1px solid var(--border); transition: all 0.2s;
+        }
+        .card:active { transform: scale(0.98); }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .card-title { font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+        .status-dot.active { background: var(--green); }
+        .status-dot.inactive { background: var(--red); }
+        .status-dot.maintenance { background: var(--yellow); }
+        .card-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .card-field .field-label { font-size: 11px; color: var(--text-dim); text-transform: uppercase; }
+        .card-field .field-value { font-size: 14px; font-weight: 600; margin-top: 1px; }
+        .profit-bar { height: 6px; background: var(--border); border-radius: 3px; margin-top: 12px; overflow: hidden; }
+        .profit-bar-fill { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+        .btn {
+            background: var(--accent); color: white; border: none; border-radius: 12px;
+            padding: 14px 24px; font-size: 16px; font-weight: 600; cursor: pointer;
+            width: 100%; transition: all 0.2s;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .btn:active { transform: scale(0.97); opacity: 0.9; }
+        .btn-danger { background: var(--red); }
+        .btn-small { padding: 8px 16px; font-size: 13px; width: auto; border-radius: 8px; }
+        .btn-outline { background: transparent; border: 1px solid var(--accent); color: var(--accent-light); }
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; font-size: 13px; color: var(--text-dim); margin-bottom: 6px; }
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%; background: var(--bg); border: 1px solid var(--border);
+            border-radius: 10px; padding: 12px; color: var(--text);
+            font-size: 16px; outline: none; transition: border 0.2s;
+        }
+        .form-group input:focus, .form-group select:focus { border-color: var(--accent); }
+        .modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.7); z-index: 200;
+            align-items: flex-end; justify-content: center;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal {
+            background: var(--card); border-radius: 20px 20px 0 0;
+            padding: 24px 16px; width: 100%; max-width: 500px;
+            max-height: 90vh; overflow-y: auto; animation: slideUp 0.3s ease;
+        }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        .modal-handle { width: 36px; height: 4px; background: var(--border); border-radius: 2px; margin: 0 auto 16px; }
+        .modal h2 { font-size: 20px; margin-bottom: 20px; }
+        .table-card { overflow-x: auto; margin-bottom: 12px; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th { text-align: left; padding: 10px 8px; color: var(--text-dim); font-size: 11px; text-transform: uppercase; border-bottom: 1px solid var(--border); }
+        td { padding: 10px 8px; border-bottom: 1px solid rgba(43,45,66,0.5); }
+        tr:last-child td { border-bottom: none; }
+        .reminder-item {
+            display: flex; align-items: center; gap: 12px; padding: 12px;
+            background: var(--bg); border-radius: 10px; margin-bottom: 8px;
+        }
+        .reminder-icon {
+            width: 40px; height: 40px; border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 18px; flex-shrink: 0;
+        }
+        .reminder-urgent { background: rgba(239,71,111,0.2); }
+        .reminder-soon { background: rgba(255,209,102,0.2); }
+        .reminder-ok { background: rgba(6,214,160,0.2); }
+        .reminder-info { flex: 1; }
+        .reminder-title { font-size: 14px; font-weight: 600; }
+        .reminder-date { font-size: 12px; color: var(--text-dim); }
+        .reminder-days { font-size: 13px; font-weight: 700; flex-shrink: 0; }
+        .empty-state { text-align: center; padding: 60px 20px; color: var(--text-dim); }
+        .empty-state .emoji { font-size: 48px; margin-bottom: 16px; }
+        .empty-state p { margin-bottom: 20px; }
+        .section-title {
+            font-size: 18px; font-weight: 700; margin-bottom: 16px;
+            display: flex; align-items: center; justify-content: space-between;
+        }
+        .period-selector { display: flex; gap: 4px; background: var(--bg); border-radius: 10px; padding: 3px; }
+        .period-btn {
+            padding: 6px 12px; border-radius: 8px; font-size: 12px;
+            cursor: pointer; color: var(--text-dim); background: transparent;
+            border: none; transition: all 0.2s;
+        }
+        .period-btn.active { background: var(--accent); color: white; }
+        .truck-actions { display: flex; gap: 8px; margin-top: 12px; }
+        .truck-actions .btn-small { flex: 1; }
+        .chart-bar-container { margin-bottom: 8px; }
+        .chart-bar-label { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+        .chart-bar-bg { height: 20px; background: var(--bg); border-radius: 4px; overflow: hidden; }
+        .chart-bar-fill { height: 100%; border-radius: 4px; transition: width 0.5s ease; }
+        .dispatcher-tag {
+            display: inline-block; padding: 2px 8px; border-radius: 6px;
+            font-size: 11px; font-weight: 600; background: rgba(67,97,238,0.2); color: var(--accent-light);
+        }
+        .dispatcher-card {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 12px; background: var(--bg); border-radius: 10px; margin-bottom: 8px;
+        }
+        .dispatcher-card .d-info { flex: 1; }
+        .dispatcher-card .d-name { font-size: 14px; font-weight: 600; }
+        .dispatcher-card .d-rate { font-size: 12px; color: var(--accent-light); }
+        .dispatcher-card .d-trucks { font-size: 11px; color: var(--text-dim); }
+        .dispatcher-actions { display: flex; gap: 6px; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>🚛 Fleet Manager</h1>
+    <div class="header-stats" id="headerStats">
+        <div class="header-stat">
+            <div class="label">Траков</div>
+            <div class="value accent" id="totalTrucks">0</div>
+        </div>
+        <div class="header-stat">
+            <div class="label">Gross / мес</div>
+            <div class="value" id="totalGross">$0</div>
+        </div>
+        <div class="header-stat">
+            <div class="label">Чистыми</div>
+            <div class="value green" id="totalProfit">$0</div>
+        </div>
+        <div class="header-stat">
+            <div class="label">Маржа</div>
+            <div class="value" id="totalMargin">0%</div>
+        </div>
+    </div>
+</div>
+
+<!-- Dashboard -->
+<div class="page active" id="pageDashboard">
+    <div class="section-title">
+        <span>Мой флот</span>
+        <button class="btn-small btn" onclick="openAddTruck()">+ Трак</button>
+    </div>
+    <div id="truckList"></div>
+    <div id="emptyFleet" class="empty-state" style="display:none">
+        <div class="emoji">🚛</div>
+        <p>Добавь свой первый трак</p>
+        <button class="btn" onclick="openAddTruck()" style="max-width:200px;margin:0 auto">+ Добавить</button>
+    </div>
+</div>
+
+<!-- Finances -->
+<div class="page" id="pageFinances">
+    <div class="section-title">
+        <span>💰 Финансы</span>
+        <div class="period-selector">
+            <button class="period-btn active" onclick="setPeriod('month',this)">Месяц</button>
+            <button class="period-btn" onclick="setPeriod('year',this)">Год</button>
+        </div>
+    </div>
+    <div class="card" id="financeSummary"></div>
+    <div class="section-title" style="margin-top:20px"><span>P&L по тракам</span></div>
+    <div class="card table-card">
+        <table id="plTable">
+            <thead><tr><th>Трак</th><th>Gross</th><th>Расходы</th><th>Чистыми</th></tr></thead>
+            <tbody id="plTableBody"></tbody>
+        </table>
+    </div>
+    <div class="section-title" style="margin-top:20px"><span>Структура расходов</span></div>
+    <div class="card" id="expenseChart"></div>
+</div>
+
+<!-- Dispatchers -->
+<div class="page" id="pageDispatchers">
+    <div class="section-title">
+        <span>📞 Диспатчеры</span>
+        <button class="btn-small btn" onclick="openAddDispatcher()">+ Новый</button>
+    </div>
+    <div id="dispatcherList"></div>
+    <div id="emptyDispatchers" class="empty-state" style="display:none">
+        <div class="emoji">📞</div>
+        <p>Добавь диспатчера</p>
+        <button class="btn" onclick="openAddDispatcher()" style="max-width:200px;margin:0 auto">+ Добавить</button>
+    </div>
+    <div class="card" style="margin-top:20px" id="dispatcherSummary"></div>
+</div>
+
+<!-- Reminders -->
+<div class="page" id="pageReminders">
+    <div class="section-title">
+        <span>🔔 Напоминания</span>
+        <button class="btn-small btn" onclick="openAddReminder()">+ Новое</button>
+    </div>
+    <div id="reminderList"></div>
+    <div id="emptyReminders" class="empty-state" style="display:none">
+        <div class="emoji">📋</div>
+        <p>Нет напоминаний</p>
+        <button class="btn" onclick="openAddReminder()" style="max-width:200px;margin:0 auto">+ Добавить</button>
+    </div>
+</div>
+
+<!-- Settings -->
+<div class="page" id="pageSettings">
+    <div class="section-title"><span>⚙️ Настройки</span></div>
+    <div class="card">
+        <h3 style="margin-bottom:16px">Бизнес параметры</h3>
+        <div class="form-group">
+            <label>Ставка водителя (%)</label>
+            <input type="number" id="settDriverRate" value="30" onchange="saveSettings()">
+        </div>
+        <div class="form-group">
+            <label>Средний расход топлива (mpg)</label>
+            <input type="number" id="settMpg" value="6.5" step="0.1" onchange="saveSettings()">
+        </div>
+        <div class="form-group">
+            <label>Цена дизеля ($/gal)</label>
+            <input type="number" id="settFuelPrice" value="3.80" step="0.01" onchange="saveSettings()">
+        </div>
+        <div class="form-group">
+            <label>Средний пробег в месяц (миль/трак)</label>
+            <input type="number" id="settMonthlyMiles" value="10000" onchange="saveSettings()">
+        </div>
+        <div class="form-group">
+            <label>ТО бюджет ($/мес/трак)</label>
+            <input type="number" id="settMaintenance" value="1500" onchange="saveSettings()">
+        </div>
+        <div class="form-group">
+            <label>Страховка ($/мес/трак)</label>
+            <input type="number" id="settInsurance" value="1000" onchange="saveSettings()">
+        </div>
+        <div class="form-group">
+            <label>Прочие расходы ($/мес/трак)</label>
+            <input type="number" id="settOther" value="850" onchange="saveSettings()">
+        </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+        <h3 style="margin-bottom:16px">Данные</h3>
+        <button class="btn btn-outline" onclick="exportData()" style="margin-bottom:8px">📤 Экспорт данных</button>
+        <button class="btn btn-danger" onclick="clearAllData()">🗑 Очистить всё</button>
+    </div>
+</div>
+
+<!-- Nav -->
+<div class="nav">
+    <div class="nav-item active" onclick="showPage('Dashboard',this)">
+        <div class="nav-icon">🏠</div><div class="nav-label">Флот</div>
+    </div>
+    <div class="nav-item" onclick="showPage('Finances',this)">
+        <div class="nav-icon">💰</div><div class="nav-label">Финансы</div>
+    </div>
+    <div class="nav-item" onclick="showPage('Dispatchers',this)">
+        <div class="nav-icon">📞</div><div class="nav-label">Диспатч.</div>
+    </div>
+    <div class="nav-item" onclick="showPage('Reminders',this)">
+        <div class="nav-icon">🔔</div><div class="nav-label">Напомин.</div>
+    </div>
+    <div class="nav-item" onclick="showPage('Settings',this)">
+        <div class="nav-icon">⚙️</div><div class="nav-label">Настройки</div>
+    </div>
+</div>
+
+<!-- Modal: Truck -->
+<div class="modal-overlay" id="truckModal">
+    <div class="modal">
+        <div class="modal-handle"></div>
+        <h2 id="truckModalTitle">Добавить трак</h2>
+        <input type="hidden" id="truckEditId">
+        <div class="form-group">
+            <label>Название / номер</label>
+            <input type="text" id="truckName" placeholder="Truck #6">
+        </div>
+        <div class="form-group">
+            <label>Год</label>
+            <input type="number" id="truckYear" placeholder="2019">
+        </div>
+        <div class="form-group">
+            <label>Модель</label>
+            <select id="truckModel">
+                <option value="VNL760">Volvo VNL760</option>
+                <option value="VNL860">Volvo VNL860</option>
+                <option value="VNL740">Volvo VNL740</option>
+                <option value="Other">Другое</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>VIN</label>
+            <input type="text" id="truckVin" placeholder="4V4NC9EH...">
+        </div>
+        <div class="form-group">
+            <label>Пробег (миль)</label>
+            <input type="number" id="truckMiles" placeholder="444622">
+        </div>
+        <div class="form-group">
+            <label>Водитель</label>
+            <input type="text" id="truckDriver" placeholder="Имя водителя">
+        </div>
+        <div class="form-group">
+            <label>Диспатчер</label>
+            <select id="truckDispatcher"></select>
+        </div>
+        <div class="form-group">
+            <label>Средний gross / мес ($)</label>
+            <input type="number" id="truckGross" placeholder="28000">
+        </div>
+        <div class="form-group">
+            <label>Статус</label>
+            <select id="truckStatus">
+                <option value="active">🟢 Активный</option>
+                <option value="maintenance">🟡 На ТО</option>
+                <option value="inactive">🔴 Простой</option>
+            </select>
+        </div>
+        <button class="btn" onclick="saveTruck()" style="margin-bottom:8px">Сохранить</button>
+        <button class="btn btn-outline" onclick="closeModal('truckModal')">Отмена</button>
+    </div>
+</div>
+
+<!-- Modal: Dispatcher -->
+<div class="modal-overlay" id="dispatcherModal">
+    <div class="modal">
+        <div class="modal-handle"></div>
+        <h2 id="dispatcherModalTitle">Добавить диспатчера</h2>
+        <input type="hidden" id="dispEditId">
+        <div class="form-group">
+            <label>Имя / название</label>
+            <input type="text" id="dispName" placeholder="Например: Dispatch Pro">
+        </div>
+        <div class="form-group">
+            <label>Ставка (%)</label>
+            <input type="number" id="dispRate" placeholder="2.7" step="0.1">
+        </div>
+        <div class="form-group">
+            <label>Телефон</label>
+            <input type="tel" id="dispPhone" placeholder="+1 (xxx) xxx-xxxx">
+        </div>
+        <div class="form-group">
+            <label>Заметки</label>
+            <input type="text" id="dispNotes" placeholder="Доп. информация">
+        </div>
+        <button class="btn" onclick="saveDispatcher()" style="margin-bottom:8px">Сохранить</button>
+        <button class="btn btn-outline" onclick="closeModal('dispatcherModal')">Отмена</button>
+    </div>
+</div>
+
+<!-- Modal: Reminder -->
+<div class="modal-overlay" id="reminderModal">
+    <div class="modal">
+        <div class="modal-handle"></div>
+        <h2>Добавить напоминание</h2>
+        <input type="hidden" id="reminderEditId">
+        <div class="form-group">
+            <label>Трак</label>
+            <select id="reminderTruck"></select>
+        </div>
+        <div class="form-group">
+            <label>Тип</label>
+            <select id="reminderType">
+                <option value="oil">🛢 Замена масла</option>
+                <option value="tires">🔘 Шины</option>
+                <option value="inspection">📋 Annual Inspection</option>
+                <option value="insurance">🛡 Страховка</option>
+                <option value="registration">📄 Регистрация</option>
+                <option value="ifta">📊 IFTA</option>
+                <option value="2290">💰 Form 2290</option>
+                <option value="cdl">🪪 CDL водителя</option>
+                <option value="dpf">♨️ DPF чистка</option>
+                <option value="other">📌 Другое</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Описание</label>
+            <input type="text" id="reminderDesc" placeholder="Детали...">
+        </div>
+        <div class="form-group">
+            <label>Дата</label>
+            <input type="date" id="reminderDate">
+        </div>
+        <button class="btn" onclick="saveReminder()" style="margin-bottom:8px">Сохранить</button>
+        <button class="btn btn-outline" onclick="closeModal('reminderModal')">Отмена</button>
+    </div>
+</div>
+
+<!-- Modal: Truck Detail -->
+<div class="modal-overlay" id="truckDetailModal">
+    <div class="modal">
+        <div class="modal-handle"></div>
+        <div id="truckDetailContent"></div>
+    </div>
+</div>
+
+<script>
+const DB_KEY = 'fleet_manager_data';
+
+function getDB() {
+    const raw = localStorage.getItem(DB_KEY);
+    if (raw) {
+        const db = JSON.parse(raw);
+        if (!db.dispatchers) db.dispatchers = [];
+        return db;
+    }
+    return {
+        trucks: [],
+        dispatchers: [
+            { id: 'disp_1', name: 'Диспатчер 1', rate: 2.5, phone: '', notes: '' },
+            { id: 'disp_2', name: 'Диспатчер 2', rate: 2.8, phone: '', notes: '' },
+            { id: 'disp_3', name: 'Диспатчер 3', rate: 3.0, phone: '', notes: '' }
+        ],
+        reminders: [],
+        settings: {
+            driverRate: 30,
+            mpg: 6.5,
+            fuelPrice: 3.80,
+            monthlyMiles: 10000,
+            maintenance: 1500,
+            insurance: 1000,
+            other: 850
+        }
+    };
+}
+
+function saveDB(db) { localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+
+let currentPeriod = 'month';
+
+function init() {
+    loadSettings();
+    renderDashboard();
+    renderFinances();
+    renderDispatchers();
+    renderReminders();
+}
+
+function showPage(name, el) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.getElementById('page' + name).classList.add('active');
+    if (el) el.classList.add('active');
+    if (name === 'Finances') renderFinances();
+    if (name === 'Dispatchers') renderDispatchers();
+    if (name === 'Reminders') renderReminders();
+}
+
+// ======== P&L ========
+function getDispatchRate(truck, db) {
+    if (truck.dispatcherId) {
+        const d = db.dispatchers.find(x => x.id === truck.dispatcherId);
+        if (d) return d.rate;
+    }
+    return 0;
+}
+
+function getDispatcherName(truck, db) {
+    if (truck.dispatcherId) {
+        const d = db.dispatchers.find(x => x.id === truck.dispatcherId);
+        if (d) return d.name;
+    }
+    return '—';
+}
+
+function calcTruckPnL(truck, db) {
+    const s = db.settings;
+    const gross = truck.gross || 0;
+    const dispRate = getDispatchRate(truck, db);
+    const driver = gross * (s.driverRate / 100);
+    const dispatch = gross * (dispRate / 100);
+    const fuel = (s.monthlyMiles / s.mpg) * s.fuelPrice;
+    const maint = s.maintenance;
+    const ins = s.insurance;
+    const other = s.other;
+    const totalExp = driver + dispatch + fuel + maint + ins + other;
+    const net = gross - totalExp;
+    return { gross, driver, dispatch, dispRate, fuel, maint, ins, other, totalExp, net };
+}
+
+// ======== DASHBOARD ========
+function renderDashboard() {
+    const db = getDB();
+    const trucks = db.trucks;
+    const list = document.getElementById('truckList');
+    const empty = document.getElementById('emptyFleet');
+
+    if (trucks.length === 0) {
+        list.innerHTML = '';
+        empty.style.display = 'block';
+        updateHeaderStats(db);
+        return;
+    }
+    empty.style.display = 'none';
+
+    list.innerHTML = trucks.map(t => {
+        const pnl = calcTruckPnL(t, db);
+        const marginPct = t.gross > 0 ? ((pnl.net / t.gross) * 100) : 0;
+        const statusClass = t.status || 'active';
+        const statusLabels = { active: 'В рейсе', maintenance: 'На ТО', inactive: 'Простой' };
+        const dispName = getDispatcherName(t, db);
+        const dispRate = getDispatchRate(t, db);
+
+        return `
+        <div class="card" onclick="openTruckDetail('${t.id}')">
+            <div class="card-header">
+                <div class="card-title">
+                    <span class="status-dot ${statusClass}"></span>
+                    ${t.name}
+                </div>
+                <span style="font-size:12px;color:var(--text-dim)">${statusLabels[statusClass]}</span>
+            </div>
+            <div class="card-grid">
+                <div class="card-field">
+                    <div class="field-label">Модель</div>
+                    <div class="field-value">${t.year} ${t.model}</div>
+                </div>
+                <div class="card-field">
+                    <div class="field-label">Водитель</div>
+                    <div class="field-value">${t.driver || '—'}</div>
+                </div>
+                <div class="card-field">
+                    <div class="field-label">Пробег</div>
+                    <div class="field-value">${formatNum(t.miles)} mi</div>
+                </div>
+                <div class="card-field">
+                    <div class="field-label">Диспатчер</div>
+                    <div class="field-value"><span class="dispatcher-tag">${dispName} ${dispRate}%</span></div>
+                </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-top:12px">
+                <span style="font-size:13px;color:var(--text-dim)">Gross: <strong>$${formatNum(t.gross)}</strong></span>
+                <span style="font-size:13px;color:var(--text-dim)">Чистыми: <strong style="color:var(--green)">$${formatNum(pnl.net)}</strong></span>
+                <span style="font-size:13px;color:var(--text-dim)">Маржа: <strong>${marginPct.toFixed(1)}%</strong></span>
+            </div>
+            <div class="profit-bar">
+                <div class="profit-bar-fill" style="width:${Math.min(Math.max(marginPct,0),100)}%;background:${marginPct > 25 ? 'var(--green)' : marginPct > 10 ? 'var(--yellow)' : 'var(--red)'}"></div>
+            </div>
+        </div>`;
+    }).join('');
+
+    updateHeaderStats(db);
+}
+
+function updateHeaderStats(db) {
+    const trucks = db.trucks;
+    const totalGross = trucks.reduce((s, t) => s + (t.gross || 0), 0);
+    const totalNet = trucks.reduce((s, t) => s + calcTruckPnL(t, db).net, 0);
+    const margin = totalGross > 0 ? ((totalNet / totalGross) * 100) : 0;
+    document.getElementById('totalTrucks').textContent = trucks.length;
+    document.getElementById('totalGross').textContent = '$' + formatNum(totalGross);
+    document.getElementById('totalProfit').textContent = '$' + formatNum(totalNet);
+    document.getElementById('totalMargin').textContent = margin.toFixed(1) + '%';
+}
+
+// ======== FINANCES ========
+function renderFinances() {
+    const db = getDB();
+    const trucks = db.trucks;
+    const m = currentPeriod === 'year' ? 12 : 1;
+    const pl = currentPeriod === 'year' ? '/год' : '/мес';
+
+    let fG=0, fDr=0, fDi=0, fFu=0, fMa=0, fIn=0, fOt=0, fNe=0;
+
+    const rows = trucks.map(t => {
+        const p = calcTruckPnL(t, db);
+        fG+=p.gross; fDr+=p.driver; fDi+=p.dispatch; fFu+=p.fuel;
+        fMa+=p.maint; fIn+=p.ins; fOt+=p.other; fNe+=p.net;
+        const dName = getDispatcherName(t, db);
+        return `<tr>
+            <td><strong>${t.name}</strong><br><span style="font-size:11px;color:var(--text-dim)">${dName} ${p.dispRate}%</span></td>
+            <td>$${formatNum(p.gross*m)}</td>
+            <td style="color:var(--red)">$${formatNum(p.totalExp*m)}</td>
+            <td style="color:var(--green)">$${formatNum(p.net*m)}</td>
+        </tr>`;
+    }).join('');
+
+    document.getElementById('financeSummary').innerHTML = `
+        <div class="card-grid" style="grid-template-columns:1fr 1fr 1fr">
+            <div class="card-field"><div class="field-label">Gross ${pl}</div><div class="field-value">$${formatNum(fG*m)}</div></div>
+            <div class="card-field"><div class="field-label">Расходы ${pl}</div><div class="field-value" style="color:var(--red)">$${formatNum((fG-fNe)*m)}</div></div>
+            <div class="card-field"><div class="field-label">Чистыми ${pl}</div><div class="field-value" style="color:var(--green)">$${formatNum(fNe*m)}</div></div>
+        </div>`;
+
+    document.getElementById('plTableBody').innerHTML = rows +
+        `<tr style="font-weight:700;border-top:2px solid var(--border)">
+            <td>ИТОГО</td><td>$${formatNum(fG*m)}</td>
+            <td style="color:var(--red)">$${formatNum((fG-fNe)*m)}</td>
+            <td style="color:var(--green)">$${formatNum(fNe*m)}</td>
+        </tr>`;
+
+    const expenses = [
+        { label: 'Водители', value: fDr, color: '#ef476f' },
+        { label: 'Топливо', value: fFu, color: '#ffd166' },
+        { label: 'Диспатчеры', value: fDi, color: '#4361ee' },
+        { label: 'Страховка', value: fIn, color: '#4cc9f0' },
+        { label: 'ТО', value: fMa, color: '#06d6a0' },
+        { label: 'Прочее', value: fOt, color: '#8d99ae' },
+    ];
+    const maxE = Math.max(...expenses.map(e => e.value));
+
+    document.getElementById('expenseChart').innerHTML = expenses.map(e => `
+        <div class="chart-bar-container">
+            <div class="chart-bar-label">
+                <span>${e.label}</span>
+                <span>$${formatNum(e.value*m)} (${fG>0?((e.value/fG)*100).toFixed(1):0}%)</span>
+            </div>
+            <div class="chart-bar-bg">
+                <div class="chart-bar-fill" style="width:${maxE>0?(e.value/maxE*100):0}%;background:${e.color}"></div>
+            </div>
+        </div>`).join('');
+}
+
+function setPeriod(p, el) {
+    currentPeriod = p;
+    document.querySelectorAll('.period-btn').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+    renderFinances();
+}
+
+// ======== DISPATCHERS ========
+function renderDispatchers() {
+    const db = getDB();
+    const list = document.getElementById('dispatcherList');
+    const empty = document.getElementById('emptyDispatchers');
+
+    if (db.dispatchers.length === 0) {
+        list.innerHTML = '';
+        empty.style.display = 'block';
+        document.getElementById('dispatcherSummary').innerHTML = '';
+        return;
+    }
+    empty.style.display = 'none';
+
+    list.innerHTML = db.dispatchers.map(d => {
+        const assignedTrucks = db.trucks.filter(t => t.dispatcherId === d.id);
+        const totalGross = assignedTrucks.reduce((s,t) => s + (t.gross||0), 0);
+        const monthlyFee = totalGross * (d.rate / 100);
+
+        return `
+        <div class="dispatcher-card">
+            <div class="d-info">
+                <div class="d-name">${d.name}</div>
+                <div class="d-rate">${d.rate}% · $${formatNum(monthlyFee)}/мес</div>
+                <div class="d-trucks">${assignedTrucks.length} трак(ов): ${assignedTrucks.map(t=>t.name).join(', ') || '—'}</div>
+                ${d.phone ? `<div class="d-trucks">📞 ${d.phone}</div>` : ''}
+            </div>
+            <div class="dispatcher-actions">
+                <button class="btn-small btn-outline btn" onclick="editDispatcher('${d.id}')">✏️</button>
+                <button class="btn-small btn-danger btn" onclick="deleteDispatcher('${d.id}')">🗑</button>
+            </div>
+        </div>`;
+    }).join('');
+
+    // Summary
+    const totalDispFee = db.trucks.reduce((s, t) => {
+        const rate = getDispatchRate(t, db);
+        return s + (t.gross || 0) * (rate / 100);
+    }, 0);
+    const avgRate = db.dispatchers.length > 0
+        ? (db.dispatchers.reduce((s,d) => s+d.rate, 0) / db.dispatchers.length) : 0;
+
+    document.getElementById('dispatcherSummary').innerHTML = `
+        <h3 style="margin-bottom:12px">📊 Итого по диспатчерам</h3>
+        <div class="card-grid">
+            <div class="card-field">
+                <div class="field-label">Всего диспатчеров</div>
+                <div class="field-value">${db.dispatchers.length}</div>
+            </div>
+            <div class="card-field">
+                <div class="field-label">Средняя ставка</div>
+                <div class="field-value">${avgRate.toFixed(1)}%</div>
+            </div>
+            <div class="card-field">
+                <div class="field-label">Оплата / мес</div>
+                <div class="field-value">$${formatNum(totalDispFee)}</div>
+            </div>
+            <div class="card-field">
+                <div class="field-label">Оплата / год</div>
+                <div class="field-value">$${formatNum(totalDispFee * 12)}</div>
+            </div>
+        </div>`;
+}
+
+function openAddDispatcher() {
+    document.getElementById('dispatcherModalTitle').textContent = 'Добавить диспатчера';
+    document.getElementById('dispEditId').value = '';
+    document.getElementById('dispName').value = '';
+    document.getElementById('dispRate').value = '';
+    document.getElementById('dispPhone').value = '';
+    document.getElementById('dispNotes').value = '';
+    openModal('dispatcherModal');
+}
+
+function editDispatcher(id) {
+    const db = getDB();
+    const d = db.dispatchers.find(x => x.id === id);
+    if (!d) return;
+    document.getElementById('dispatcherModalTitle').textContent = 'Редактировать';
+    document.getElementById('dispEditId').value = d.id;
+    document.getElementById('dispName').value = d.name;
+    document.getElementById('dispRate').value = d.rate;
+    document.getElementById('dispPhone').value = d.phone || '';
+    document.getElementById('dispNotes').value = d.notes || '';
+    openModal('dispatcherModal');
+}
+
+function saveDispatcher() {
+    const db = getDB();
+    const editId = document.getElementById('dispEditId').value;
+    const disp = {
+        id: editId || 'disp_' + Date.now(),
+        name: document.getElementById('dispName').value || 'Диспатчер',
+        rate: parseFloat(document.getElementById('dispRate').value) || 0,
+        phone: document.getElementById('dispPhone').value,
+        notes: document.getElementById('dispNotes').value
+    };
+
+    if (editId) {
+        const idx = db.dispatchers.findIndex(d => d.id === editId);
+        if (idx >= 0) db.dispatchers[idx] = disp;
+    } else {
+        db.dispatchers.push(disp);
+    }
+
+    saveDB(db);
+    closeModal('dispatcherModal');
+    renderDispatchers();
+    renderDashboard();
+}
+
+function deleteDispatcher(id) {
+    if (!confirm('Удалить диспатчера?')) return;
+    const db = getDB();
+    db.dispatchers = db.dispatchers.filter(d => d.id !== id);
+    db.trucks.forEach(t => { if (t.dispatcherId === id) t.dispatcherId = ''; });
+    saveDB(db);
+    renderDispatchers();
+    renderDashboard();
+}
+
+// ======== TRUCK CRUD ========
+function populateDispatcherSelect(selectedId) {
+    const db = getDB();
+    const sel = document.getElementById('truckDispatcher');
+    sel.innerHTML = '<option value="">— Без диспатчера —</option>' +
+        db.dispatchers.map(d =>
+            `<option value="${d.id}" ${d.id === selectedId ? 'selected' : ''}>${d.name} (${d.rate}%)</option>`
+        ).join('');
+}
+
+function openAddTruck() {
+    document.getElementById('truckModalTitle').textContent = 'Добавить трак';
+    document.getElementById('truckEditId').value = '';
+    document.getElementById('truckName').value = '';
+    document.getElementById('truckYear').value = '';
+    document.getElementById('truckModel').value = 'VNL760';
+    document.getElementById('truckVin').value = '';
+    document.getElementById('truckMiles').value = '';
+    document.getElementById('truckDriver').value = '';
+    document.getElementById('truckGross').value = '';
+    document.getElementById('truckStatus').value = 'active';
+    populateDispatcherSelect('');
+    openModal('truckModal');
+}
+
+function editTruck(id) {
+    const db = getDB();
+    const t = db.trucks.find(x => x.id === id);
+    if (!t) return;
+    document.getElementById('truckModalTitle').textContent = 'Редактировать';
+    document.getElementById('truckEditId').value = t.id;
+    document.getElementById('truckName').value = t.name;
+    document.getElementById('truckYear').value = t.year;
+    document.getElementById('truckModel').value = t.model;
+    document.getElementById('truckVin').value = t.vin || '';
+    document.getElementById('truckMiles').value = t.miles;
+    document.getElementById('truckDriver').value = t.driver || '';
+    document.getElementById('truckGross').value = t.gross;
+    document.getElementById('truckStatus').value = t.status || 'active';
+    populateDispatcherSelect(t.dispatcherId || '');
+    closeModal('truckDetailModal');
+    openModal('truckModal');
+}
+
+function saveTruck() {
+    const db = getDB();
+    const editId = document.getElementById('truckEditId').value;
+    const truck = {
+        id: editId || 'truck_' + Date.now(),
+        name: document.getElementById('truckName').value || 'Truck #' + (db.trucks.length + 1),
+        year: parseInt(document.getElementById('truckYear').value) || 2020,
+        model: document.getElementById('truckModel').value,
+        vin: document.getElementById('truckVin').value,
+        miles: parseInt(document.getElementById('truckMiles').value) || 0,
+        driver: document.getElementById('truckDriver').value,
+        dispatcherId: document.getElementById('truckDispatcher').value,
+        gross: parseInt(document.getElementById('truckGross').value) || 0,
+        status: document.getElementById('truckStatus').value
+    };
+
+    if (editId) {
+        const idx = db.trucks.findIndex(t => t.id === editId);
+        if (idx >= 0) db.trucks[idx] = truck;
+    } else {
+        db.trucks.push(truck);
+    }
+
+    saveDB(db);
+    closeModal('truckModal');
+    renderDashboard();
+}
+
+function deleteTruck(id) {
+    if (!confirm('Удалить этот трак?')) return;
+    const db = getDB();
+    db.trucks = db.trucks.filter(t => t.id !== id);
+    db.reminders = db.reminders.filter(r => r.truckId !== id);
+    saveDB(db);
+    closeModal('truckDetailModal');
+    renderDashboard();
+}
+
+function openTruckDetail(id) {
+    const db = getDB();
+    const t = db.trucks.find(x => x.id === id);
+    if (!t) return;
+    const pnl = calcTruckPnL(t, db);
+    const statusLabels = { active: '🟢 В рейсе', maintenance: '🟡 На ТО', inactive: '🔴 Простой' };
+    const dName = getDispatcherName(t, db);
+
+    document.getElementById('truckDetailContent').innerHTML = `
+        <h2>${t.name}</h2>
+        <p style="color:var(--text-dim);margin-bottom:16px">${t.year} Volvo ${t.model} · ${statusLabels[t.status || 'active']}</p>
+        <div class="card-grid" style="margin-bottom:16px">
+            <div class="card-field"><div class="field-label">VIN</div><div class="field-value" style="font-size:11px;word-break:break-all">${t.vin || '—'}</div></div>
+            <div class="card-field"><div class="field-label">Пробег</div><div class="field-value">${formatNum(t.miles)} mi</div></div>
+            <div class="card-field"><div class="field-label">Водитель</div><div class="field-value">${t.driver || '—'}</div></div>
+            <div class="card-field"><div class="field-label">Диспатчер</div><div class="field-value"><span class="dispatcher-tag">${dName} ${pnl.dispRate}%</span></div></div>
+        </div>
+        <div style="background:var(--bg);border-radius:12px;padding:14px;margin-bottom:16px">
+            <div style="font-size:13px;color:var(--text-dim);margin-bottom:8px">P&L (месяц)</div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:13px">
+                <span>Gross</span><span style="font-weight:600">$${formatNum(pnl.gross)}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:13px">
+                <span>Водитель (${db.settings.driverRate}%)</span><span>-$${formatNum(pnl.driver)}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:13px">
+                <span>Диспатчер — ${dName} (${pnl.dispRate}%)</span><span>-$${formatNum(pnl.dispatch)}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:13px">
+                <span>Топливо</span><span>-$${formatNum(pnl.fuel)}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:13px">
+                <span>Страховка</span><span>-$${formatNum(pnl.ins)}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:13px">
+                <span>ТО</span><span>-$${formatNum(pnl.maint)}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:13px">
+                <span>Прочее</span><span>-$${formatNum(pnl.other)}</span>
+            </div>
+            <div style="border-top:1px solid var(--border);margin-top:8px;padding-top:8px;display:flex;justify-content:space-between;font-weight:700">
+                <span style="color:var(--green)">Чистыми</span><span style="color:var(--green)">$${formatNum(pnl.net)}</span>
+            </div>
+        </div>
+        <div class="truck-actions">
+            <button class="btn-small btn" onclick="editTruck('${t.id}')">✏️ Изменить</button>
+            <button class="btn-small btn btn-danger" onclick="deleteTruck('${t.id}')">🗑 Удалить</button>
+        </div>`;
+    openModal('truckDetailModal');
+}
+
+// ======== REMINDERS ========
+function renderReminders() {
+    const db = getDB();
+    const reminders = db.reminders.sort((a, b) => new Date(a.date) - new Date(b.date));
+    const list = document.getElementById('reminderList');
+    const empty = document.getElementById('emptyReminders');
+
+    if (reminders.length === 0) { list.innerHTML = ''; empty.style.display = 'block'; return; }
+    empty.style.display = 'none';
+
+    const icons = { oil:'🛢', tires:'🔘', inspection:'📋', insurance:'🛡', registration:'📄', ifta:'📊', '2290':'💰', cdl:'🪪', dpf:'♨️', other:'📌' };
+
+    list.innerHTML = reminders.map(r => {
+        const days = Math.ceil((new Date(r.date) - new Date()) / 86400000);
+        const urgency = days < 0 ? 'urgent' : days < 14 ? 'soon' : 'ok';
+        const truck = db.trucks.find(t => t.id === r.truckId);
+        const dLabel = days < 0 ? `${Math.abs(days)}д просрочено!` : days === 0 ? 'Сегодня!' : `${days}д`;
+        const dColor = days < 0 ? 'var(--red)' : days < 14 ? 'var(--yellow)' : 'var(--green)';
+
+        return `
+        <div class="reminder-item" onclick="editReminder('${r.id}')">
+            <div class="reminder-icon reminder-${urgency}">${icons[r.type]||'📌'}</div>
+            <div class="reminder-info">
+                <div class="reminder-title">${r.desc || r.type}</div>
+                <div class="reminder-date">${truck ? truck.name : ''} · ${formatDate(r.date)}</div>
+            </div>
+            <div class="reminder-days" style="color:${dColor}">${dLabel}</div>
+        </div>`;
+    }).join('');
+}
+
+function openAddReminder() {
+    const db = getDB();
+    document.getElementById('reminderEditId').value = '';
+    document.getElementById('reminderDesc').value = '';
+    document.getElementById('reminderDate').value = '';
+    const sel = document.getElementById('reminderTruck');
+    sel.innerHTML = db.trucks.map(t => `<option value="${t.id}">${t.name}</option>`).join('') || '<option value="">Нет траков</option>';
+    openModal('reminderModal');
+}
+
+function editReminder(id) {
+    const db = getDB();
+    const r = db.reminders.find(x => x.id === id);
+    if (!r) return;
+    document.getElementById('reminderEditId').value = r.id;
+    document.getElementById('reminderDesc').value = r.desc || '';
+    document.getElementById('reminderDate').value = r.date;
+    document.getElementById('reminderType').value = r.type;
+    const sel = document.getElementById('reminderTruck');
+    sel.innerHTML = db.trucks.map(t => `<option value="${t.id}" ${t.id === r.truckId ? 'selected' : ''}>${t.name}</option>`).join('');
+    openModal('reminderModal');
+}
+
+function saveReminder() {
+    const db = getDB();
+    const editId = document.getElementById('reminderEditId').value;
+    const rem = {
+        id: editId || 'rem_' + Date.now(),
+        truckId: document.getElementById('reminderTruck').value,
+        type: document.getElementById('reminderType').value,
+        desc: document.getElementById('reminderDesc').value,
+        date: document.getElementById('reminderDate').value
+    };
+    if (!rem.date) { alert('Укажи дату'); return; }
+
+    if (editId) {
+        const idx = db.reminders.findIndex(r => r.id === editId);
+        if (idx >= 0) db.reminders[idx] = rem;
+    } else {
+        db.reminders.push(rem);
+    }
+
+    saveDB(db);
+    closeModal('reminderModal');
+    renderReminders();
+}
+
+// ======== SETTINGS ========
+function loadSettings() {
+    const db = getDB();
+    document.getElementById('settDriverRate').value = db.settings.driverRate;
+    document.getElementById('settMpg').value = db.settings.mpg;
+    document.getElementById('settFuelPrice').value = db.settings.fuelPrice;
+    document.getElementById('settMonthlyMiles').value = db.settings.monthlyMiles;
+    document.getElementById('settMaintenance').value = db.settings.maintenance;
+    document.getElementById('settInsurance').value = db.settings.insurance;
+    document.getElementById('settOther').value = db.settings.other;
+}
+
+function saveSettings() {
+    const db = getDB();
+    db.settings = {
+        driverRate: parseFloat(document.getElementById('settDriverRate').value) || 30,
+        mpg: parseFloat(document.getElementById('settMpg').value) || 6.5,
+        fuelPrice: parseFloat(document.getElementById('settFuelPrice').value) || 3.80,
+        monthlyMiles: parseInt(document.getElementById('settMonthlyMiles').value) || 10000,
+        maintenance: parseInt(document.getElementById('settMaintenance').value) || 1500,
+        insurance: parseInt(document.getElementById('settInsurance').value) || 1000,
+        other: parseInt(document.getElementById('settOther').value) || 850
+    };
+    saveDB(db);
+    renderDashboard();
+    renderFinances();
+}
+
+function exportData() {
+    const db = getDB();
+    const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'fleet_data_' + new Date().toISOString().slice(0,10) + '.json';
+    a.click();
+}
+
+function clearAllData() {
+    if (!confirm('Удалить ВСЕ данные?')) return;
+    if (!confirm('Точно?')) return;
+    localStorage.removeItem(DB_KEY);
+    init();
+}
+
+// ======== HELPERS ========
+function openModal(id) { document.getElementById(id).classList.add('active'); }
+function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+function formatNum(n) { return Math.round(n).toLocaleString('en-US'); }
+function formatDate(d) {
+    const date = new Date(d + 'T00:00:00');
+    return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+document.querySelectorAll('.modal-overlay').forEach(o => {
+    o.addEventListener('click', e => { if (e.target === o) o.classList.remove('active'); });
+});
+
+init();
+</script>
+</body>
+</html>
